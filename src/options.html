@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Image Saver – Einstellungen</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 720px; margin: 2em auto; padding: 0 1em; }
+    label { display: block; margin: 1em 0 .2em; font-weight: 600; }
+    .hint { color: #666; font-size: 13px; margin: .1em 0 .4em; font-weight: 400; }
+    input[type=text], input[type=number], textarea { width: 100%; box-sizing: border-box; padding: .4em; font: inherit; }
+    textarea { min-height: 7em; font-family: monospace; }
+    .check { display: flex; gap: .5em; align-items: baseline; font-weight: 400; margin: .5em 0; }
+    button { margin-top: 1.5em; padding: .5em 1.4em; font: inherit; }
+    #status { margin-left: 1em; color: #1a9d4a; }
+  </style>
+</head>
+<body>
+  <h1>Image Saver</h1>
+
+  <label for="baseFolder">Zielordner</label>
+  <div class="hint">Unterordner im Download-Verzeichnis von Firefox (z. B. <code>Kleinanzeigen</code> oder <code>Merkliste/Fahrraeder</code>).
+    Pro gespeicherter Seite wird darin ein Ordner „Datum Uhrzeit Titel“ angelegt.</div>
+  <input type="text" id="baseFolder">
+
+  <label for="minSize">Mindestgröße der Bilder (Pixel)</label>
+  <div class="hint">Kleinere Bilder (Icons, Tracking-Pixel) werden ignoriert. Erkannte Vorschaubilder zählen schon ab 48 px.</div>
+  <input type="number" id="minSize" min="0" max="2000">
+
+  <label for="minSavedSize">Mindestauflösung gespeicherter Bilder (längste Kante, Pixel)</label>
+  <div class="hint">Gilt für das tatsächlich geladene Bild. Kleinere Bilder (Icons, Vorschaubilder „ähnlicher Anzeigen“) werden nicht gespeichert. SVG-Grafiken werden nie gespeichert. 0 = alles speichern.</div>
+  <input type="number" id="minSavedSize" min="0" max="5000">
+
+  <label class="check"><input type="checkbox" id="saveBackgrounds"> CSS-Hintergrundbilder mitspeichern</label>
+  <label class="check"><input type="checkbox" id="saveExtraImages"> Bilder aus Meta-Tags / JSON-LD mitspeichern (og:image …)</label>
+  <label class="check"><input type="checkbox" id="inlineCss"> Stylesheets in die HTML-Datei einbetten (Seite sieht offline wie das Original aus)</label>
+  <label class="check"><input type="checkbox" id="removeScripts"> Scripts aus der gespeicherten HTML entfernen</label>
+  <label class="check"><input type="checkbox" id="clearDownloadHistory"> Einzeldateien aus der Firefox-Download-Liste entfernen (Dateien bleiben erhalten)</label>
+  <label class="check"><input type="checkbox" id="notify"> Benachrichtigung nach dem Speichern</label>
+
+  <label for="customRules">Eigene Regeln für große Bilder</label>
+  <div class="hint">Eine Regel pro Zeile: <code>regulärer Ausdruck =&gt; Ersetzung</code> (mit <code>$1</code> usw.). Das Ergebnis wird als zusätzlicher
+    Kandidat geladen; gespeichert wird immer die Variante mit den meisten Pixeln. Zeilen mit <code>#</code> sind Kommentare.</div>
+  <textarea id="customRules" spellcheck="false"></textarea>
+
+  <label for="excludePatterns">Ausschlussliste (nie speichern)</label>
+  <div class="hint">Eine Regex pro Zeile; passt sie auf die Bild-URL, wird das Bild ignoriert. Zeilen mit <code>#</code> sind Kommentare.</div>
+  <textarea id="excludePatterns" spellcheck="false"></textarea>
+
+  <button id="save">Speichern</button><span id="status"></span>
+  <script src="settings.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
