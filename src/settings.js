@@ -4,6 +4,7 @@
 
   const DEFAULTS = {
     targetDir: '',              // Absoluter Zielordner (benötigt den Native-Helper). Leer = Download-Ordner
+    askFolder: false,           // Ordner bei jedem Speichern per Datei-Dialog wählen (ein ZIP, kein Helper nötig)
     baseFolder: 'ImageSaver',   // Fallback: Unterordner im Download-Verzeichnis von Firefox
     minSize: 100,               // Mindestkantenlänge (px), damit ein Bild gespeichert wird
     minSavedSize: 700,          // längste Kante (px) nach dem Laden; kleinere Bilder werden verworfen

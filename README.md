@@ -28,7 +28,15 @@ absoluten Pfad** (z. B. `/home/name/Anzeigen` oder `D:\Anzeigen`) gibt es den kl
 Er wird einmal installiert; danach trägst du den Pfad in den Add-on-Einstellungen ein
 (Button „Ordner wählen…“ öffnet einen Ordnerdialog, „Prüfen“ testet die Verbindung).
 
-Ohne Zielordner-Eintrag arbeitet das Add-on wie bisher mit einem Unterordner im Download-Ordner – dafür ist kein Helper nötig.
+### Ohne Helper
+
+Es geht auch ohne Helper, mit zwei Alternativen:
+
+- **Ordner per Dialog wählen:** In den Einstellungen „Ordner bei jedem Speichern per Dialog auswählen“ aktivieren (Zielordner-Feld leer lassen).
+  Firefox öffnet dann bei jedem Klick den Speichern-Dialog deines Systems, dort wählst du einen beliebigen Ordner.
+  Pro Seite entsteht **ein ZIP** (HTML, Bilder, meta.json), das du entpackst – ein ZIP, damit der Dialog nur einmal erscheint.
+- **Download-Ordner von Firefox ändern:** Einstellungen → Allgemein → Dateien und Anwendungen → „Dateien speichern in“ auf den
+  gewünschten Ordner setzen. Das Add-on legt darin seinen Unterordner an (gilt aber für alle Downloads von Firefox).
 
 **Linux / macOS** (Python 3 muss installiert sein):
 

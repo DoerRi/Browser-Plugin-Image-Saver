@@ -32,6 +32,10 @@
   </div>
   <div id="targetStatus" class="hint"></div>
 
+  <label class="check"><input type="checkbox" id="askFolder"> Ordner bei jedem Speichern per Dialog auswählen (kein Helper nötig)</label>
+  <div class="hint">Gilt nur, wenn oben kein Zielordner steht. Firefox öffnet den Speichern-Dialog deines Systems, dort wählst du einen beliebigen Ordner.
+    Pro Seite entsteht <b>ein ZIP</b> (HTML, Bilder, meta.json), das du anschließend entpackst. Ein ZIP, damit der Dialog nur einmal erscheint.</div>
+
   <label for="baseFolder">Ersatz ohne Helper: Unterordner im Download-Ordner</label>
   <div class="hint">Wird nur benutzt, wenn oben kein Zielordner steht (z. B. <code>ImageSaver</code> oder <code>Merkliste/Fahrraeder</code>).</div>
   <input type="text" id="baseFolder">

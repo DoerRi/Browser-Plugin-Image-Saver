@@ -50,6 +50,7 @@ async function saveTab(tab) {
   await badge(tab.id, '…', '#2f6fed');
   try {
     const result = await savePage(tab, settings);
+    if (result.cancelled) { await badge(tab.id, ''); return; }
     await badge(tab.id, '✓', '#1a9d4a');
     await notify(
       settings,
@@ -89,6 +90,7 @@ async function savePage(tab, settings) {
   // Zielordner: absoluter Pfad über den Native-Helper, sonst Unterordner im Download-Verzeichnis
   const folderName = `${stamp(new Date())} ${safeName(page.title || hostOf(page.url), 70)}`;
   const targetDir = (settings.targetDir || '').trim();
+  const zipMode = !targetDir && !!settings.askFolder;
   const session = targetDir ? IAS_NATIVE.openSession() : null;
 
   try {
@@ -103,6 +105,9 @@ async function savePage(tab, settings) {
         await session.call({ type: 'write', root: targetDir, path: `${folder}/${f.rel}`, data });
         return true;
       };
+    } else if (zipMode) {
+      folder = folderName;
+      writeFile = null; // alles wird am Ende in ein ZIP gepackt
     } else {
       const base = (settings.baseFolder || '').split(/[\\/]+/).filter((s) => s.trim()).map((s) => safeName(s, 60));
       folder = base.concat(folderName).join('/');
@@ -153,6 +158,14 @@ async function savePage(tab, settings) {
       images: meta, failed, skippedSmallOrIcons: skipped,
     };
     files.push({ rel: 'meta.json', blob: new Blob([JSON.stringify(metaJson, null, 2)], { type: 'application/json' }) });
+
+    if (zipMode) {
+      // Ein ZIP, dessen Speicherort man im Datei-Dialog des Systems frei wählt
+      const zip = await IAS_ZIP.make(files.map((f) => ({ path: `${folderName}/${f.rel}`, blob: f.blob })), new Date());
+      const savedAs = await saveWithDialog(zip, `${folderName}.zip`);
+      if (!savedAs) return { cancelled: true };
+      return { saved: meta.length, failed: failed.length, skipped, folder: savedAs };
+    }
 
     const ok = await pool(files, DOWNLOAD_CONCURRENCY, writeFile);
     if (ok.some((x) => !x)) throw new Error('Mindestens eine Datei konnte nicht geschrieben werden.');
@@ -243,6 +256,29 @@ async function saveBlob(blob, filename, settings) {
   } catch (e) {
     console.error('Download fehlgeschlagen', filename, e);
     return false;
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+// Öffnet den Datei-Dialog des Systems; Rückgabe: gewählter Pfad, oder null bei Abbruch.
+async function saveWithDialog(blob, filename) {
+  const objUrl = URL.createObjectURL(blob);
+  try {
+    let id;
+    try {
+      id = await browser.downloads.download({ url: objUrl, filename, saveAs: true, conflictAction: 'uniquify' });
+    } catch (e) {
+      if (/cancel/i.test(String(e && e.message))) return null;
+      throw e;
+    }
+    const complete = await waitForDownload(id);
+    const [item] = await browser.downloads.search({ id });
+    if (!complete) {
+      if (item && /USER_CANCELED/i.test(item.error || '')) return null;
+      throw new Error('Das ZIP konnte nicht gespeichert werden' + (item && item.error ? ` (${item.error})` : '.'));
+    }
+    return (item && item.filename) || filename;
   } finally {
     URL.revokeObjectURL(objUrl);
   }
