@@ -8,21 +8,48 @@ Ein Klick auf den Toolbar-Button speichert die aktuelle Seite (z. B. eine Kleina
 - **Zum Ausprobieren:** `about:debugging` → „Dieses Firefox“ → „Temporäres Add-on laden…“ → `manifest.json` wählen.
   (Gilt nur bis zum Neustart von Firefox.)
 - **Dauerhaft:** Firefox Release lädt nur signierte Add-ons. Entweder das Add-on kostenlos bei addons.mozilla.org
-  als „nicht gelistet“ signieren lassen (`npx web-ext sign --channel=unlisted`, braucht AMO-API-Keys),
+  als „nicht gelistet“ signieren lassen (`npm run sign`, braucht AMO-API-Keys; der Helper-Ordner `native-host/` wird dabei nicht mit eingepackt),
   oder Firefox Developer Edition / Nightly mit `xpinstall.signatures.required = false` verwenden.
 
 ## Was gespeichert wird
 
 ```
-~/Downloads/ImageSaver/2026-12-04 10.21.12 Titel der Seite/
+<Zielordner>/2026-12-04 10.21.12 Titel der Seite/
 ├── page.html      Seite, Bilder zeigen auf die lokalen Dateien, CSS eingebettet, Scripts entfernt
 ├── meta.json      URL, Zeitpunkt, pro Bild: Quelle, Auflösung, Größe
 └── images/img_001.jpg, img_002.jpg, …
 ```
 
-**Zielordner:** Firefox-Add-ons dürfen nur unterhalb des Download-Verzeichnisses schreiben. Der Unterordner
-(`ImageSaver`) ist in den Add-on-Einstellungen änderbar, auch verschachtelt (`Kleinanzeigen/Fahrraeder`).
-Soll es woanders landen: einen Symlink anlegen, z. B. `ln -s /Ziel/Ordner ~/Downloads/ImageSaver`.
+## Zielordner (beliebiger Pfad, Linux & Windows)
+
+Firefox-Add-ons dürfen von sich aus nur unterhalb des Download-Ordners schreiben. Für einen **beliebigen
+absoluten Pfad** (z. B. `/home/name/Anzeigen` oder `D:\Anzeigen`) gibt es den kleinen Helper
+[`native-host/image_saver_host.py`](native-host/image_saver_host.py) (nur Python 3, keine weiteren Pakete).
+Er wird einmal installiert; danach trägst du den Pfad in den Add-on-Einstellungen ein
+(Button „Ordner wählen…“ öffnet einen Ordnerdialog, „Prüfen“ testet die Verbindung).
+
+Ohne Zielordner-Eintrag arbeitet das Add-on wie bisher mit einem Unterordner im Download-Ordner – dafür ist kein Helper nötig.
+
+**Linux / macOS** (Python 3 muss installiert sein):
+
+```bash
+cd native-host
+./install.sh            # entfernen: ./install.sh --uninstall
+```
+
+**Windows** (Python 3 von python.org, Haken bei „Add python.exe to PATH“):
+
+```
+native-host\install.bat       (Doppelklick)
+```
+oder `powershell -ExecutionPolicy Bypass -File native-host\install.ps1`. Entfernen: `... install.ps1 -Uninstall`.
+
+Danach Firefox neu starten. Beachte:
+- Der Ordner `native-host/` muss an seinem Platz bleiben (die Installation verweist darauf). Nach dem Verschieben das Skript erneut ausführen.
+- **Snap-Firefox (Ubuntu):** Der Helper läuft über das XDG-Portal. Beim ersten Speichern fragt Ubuntu evtl. per Dialog, ob das Add-on
+  den Helper starten darf – erlauben. Flatpak-Firefox wird nicht unterstützt.
+- Der Helper nimmt nur Nachrichten von diesem Add-on an (`allowed_extensions`), schreibt ausschließlich in den eingestellten Zielordner und
+  weist Pfade mit `..` oder absoluten Pfaden ab.
 
 ## Große Bilder statt Vorschaubilder
 

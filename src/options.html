@@ -10,16 +10,30 @@
     input[type=text], input[type=number], textarea { width: 100%; box-sizing: border-box; padding: .4em; font: inherit; }
     textarea { min-height: 7em; font-family: monospace; }
     .check { display: flex; gap: .5em; align-items: baseline; font-weight: 400; margin: .5em 0; }
-    button { margin-top: 1.5em; padding: .5em 1.4em; font: inherit; }
+    button { padding: .5em 1.2em; font: inherit; }
+    #save { margin-top: 1.5em; padding: .5em 1.4em; }
+    .row { display: flex; gap: .5em; }
+    .row input { flex: 1; }
+    .ok { color: #1a9d4a; } .err { color: #d93025; }
     #status { margin-left: 1em; color: #1a9d4a; }
   </style>
 </head>
 <body>
   <h1>Image Saver</h1>
 
-  <label for="baseFolder">Zielordner</label>
-  <div class="hint">Unterordner im Download-Verzeichnis von Firefox (z. B. <code>Kleinanzeigen</code> oder <code>Merkliste/Fahrraeder</code>).
-    Pro gespeicherter Seite wird darin ein Ordner „Datum Uhrzeit Titel“ angelegt.</div>
+  <label for="targetDir">Zielordner (absoluter Pfad, überall auf dem Rechner)</label>
+  <div class="hint">z. B. <code>/home/name/Anzeigen</code> (Linux) oder <code>D:\Anzeigen</code> (Windows); <code>~</code> und <code>%USERPROFILE%</code> sind erlaubt.
+    Pro Seite wird darin ein Ordner „Datum Uhrzeit Titel“ angelegt. Benötigt den kleinen Helper aus <code>native-host/</code>
+    (einmal <code>install.sh</code> bzw. <code>install.ps1</code> ausführen, siehe README).</div>
+  <div class="row">
+    <input type="text" id="targetDir" placeholder="leer = Unterordner im Download-Ordner von Firefox">
+    <button type="button" id="pick">Ordner wählen…</button>
+    <button type="button" id="check">Prüfen</button>
+  </div>
+  <div id="targetStatus" class="hint"></div>
+
+  <label for="baseFolder">Ersatz ohne Helper: Unterordner im Download-Ordner</label>
+  <div class="hint">Wird nur benutzt, wenn oben kein Zielordner steht (z. B. <code>ImageSaver</code> oder <code>Merkliste/Fahrraeder</code>).</div>
   <input type="text" id="baseFolder">
 
   <label for="minSize">Mindestgröße der Bilder (Pixel)</label>
@@ -48,6 +62,7 @@
 
   <button id="save">Speichern</button><span id="status"></span>
   <script src="settings.js"></script>
+  <script src="native.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

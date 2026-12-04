@@ -1,0 +1,11 @@
+{
+  "name": "image-saver",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Firefox-Add-on: Seite samt hochauflösenden Bildern mit einem Klick speichern",
+  "scripts": {
+    "lint": "npx --yes web-ext lint --ignore-files native-host package.json README.md",
+    "build": "npx --yes web-ext build --overwrite-dest --ignore-files native-host package.json README.md",
+    "sign": "npx --yes web-ext sign --channel=unlisted --ignore-files native-host package.json README.md"
+  }
+}

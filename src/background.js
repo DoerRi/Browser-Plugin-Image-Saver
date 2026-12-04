@@ -86,61 +86,81 @@ async function savePage(tab, settings) {
 
   currentReferer = page.url;
 
-  // Zielordner
-  const now = new Date();
-  const folderName = `${stamp(now)} ${safeName(page.title || hostOf(page.url), 70)}`;
-  const base = (settings.baseFolder || '').split(/[\\/]+/).filter((s) => s.trim()).map((s) => safeName(s, 60));
-  const folder = base.concat(folderName).join('/');
+  // Zielordner: absoluter Pfad über den Native-Helper, sonst Unterordner im Download-Verzeichnis
+  const folderName = `${stamp(new Date())} ${safeName(page.title || hostOf(page.url), 70)}`;
+  const targetDir = (settings.targetDir || '').trim();
+  const session = targetDir ? IAS_NATIVE.openSession() : null;
 
-  // Bilder laden (jeweils die größte Variante wählen)
-  const resolved = await pool(page.images, IMAGE_CONCURRENCY, resolveImage);
+  try {
+    let folder;
+    let writeFile; // f = {rel, blob}
+    if (session) {
+      // legt den Ordner an (bei Namenskollision mit Zusatz „ (2)“) und prüft so gleich, ob der Helper läuft
+      const prepared = await session.call({ type: 'prepare', root: targetDir, folder: folderName });
+      folder = prepared.folder;
+      writeFile = async (f) => {
+        const data = await IAS_NATIVE.blobToBase64(f.blob);
+        await session.call({ type: 'write', root: targetDir, path: `${folder}/${f.rel}`, data });
+        return true;
+      };
+    } else {
+      const base = (settings.baseFolder || '').split(/[\\/]+/).filter((s) => s.trim()).map((s) => safeName(s, 60));
+      folder = base.concat(folderName).join('/');
+      writeFile = (f) => saveBlob(f.blob, `${folder}/${f.rel}`, settings);
+    }
 
-  const files = [];     // {path, blob}
-  const meta = [];
-  const replacements = new Map(); // index -> relativer Pfad
-  let n = 0;
-  const usedUrls = new Map();     // finale URL -> Pfad (Dubletten zusammenführen)
-  const failed = [];
-  let skipped = 0;
-  const minSaved = Number(settings.minSavedSize) || 0;
+    // Bilder laden (jeweils die größte Variante wählen)
+    const resolved = await pool(page.images, IMAGE_CONCURRENCY, resolveImage);
 
-  for (let i = 0; i < resolved.length; i++) {
-    const r = resolved[i];
-    const src = page.images[i];
-    if (!r) { failed.push(src.fallback); continue; }
-    // Icons/Grafiken/zu kleine Bilder verwerfen; das HTML zeigt dann weiter auf die Online-Quelle
-    if (/svg/i.test(r.blob.type) || Math.max(r.w, r.h) < minSaved) { skipped++; continue; }
-    if (usedUrls.has(r.url)) { replacements.set(i, usedUrls.get(r.url)); continue; }
-    n++;
-    const ext = await sniffExt(r.blob, r.url);
-    const rel = `images/img_${String(n).padStart(3, '0')}.${ext}`;
-    usedUrls.set(r.url, rel);
-    replacements.set(i, rel);
-    files.push({ path: `${folder}/${rel}`, blob: r.blob });
-    meta.push({
-      file: rel, source: r.url, width: r.w, height: r.h, bytes: r.blob.size,
-      extra: src.extra, triedCandidates: src.candidates.length,
-    });
+    const files = [];     // {rel, blob}
+    const meta = [];
+    const replacements = new Map(); // index -> relativer Pfad
+    let n = 0;
+    const usedUrls = new Map();     // finale URL -> Pfad (Dubletten zusammenführen)
+    const failed = [];
+    let skipped = 0;
+    const minSaved = Number(settings.minSavedSize) || 0;
+
+    for (let i = 0; i < resolved.length; i++) {
+      const r = resolved[i];
+      const src = page.images[i];
+      if (!r) { failed.push(src.fallback); continue; }
+      // Icons/Grafiken/zu kleine Bilder verwerfen; das HTML zeigt dann weiter auf die Online-Quelle
+      if (/svg/i.test(r.blob.type) || Math.max(r.w, r.h) < minSaved) { skipped++; continue; }
+      if (usedUrls.has(r.url)) { replacements.set(i, usedUrls.get(r.url)); continue; }
+      n++;
+      const ext = await sniffExt(r.blob, r.url);
+      const rel = `images/img_${String(n).padStart(3, '0')}.${ext}`;
+      usedUrls.set(r.url, rel);
+      replacements.set(i, rel);
+      files.push({ rel, blob: r.blob });
+      meta.push({
+        file: rel, source: r.url, width: r.w, height: r.h, bytes: r.blob.size,
+        extra: src.extra, triedCandidates: src.candidates.length,
+      });
+    }
+
+    // Platzhalter im HTML ersetzen; nicht ladbare Bilder zeigen weiter auf die Quelle.
+    let html = page.html;
+    for (let i = 0; i < page.images.length; i++) {
+      const rel = replacements.get(i) || page.images[i].fallback;
+      html = html.split(`__IAS_${i}__`).join(rel);
+    }
+
+    files.push({ rel: 'page.html', blob: new Blob([html], { type: 'text/html;charset=utf-8' }) });
+    const metaJson = {
+      url: page.url, title: page.title, savedAt: page.savedAt,
+      images: meta, failed, skippedSmallOrIcons: skipped,
+    };
+    files.push({ rel: 'meta.json', blob: new Blob([JSON.stringify(metaJson, null, 2)], { type: 'application/json' }) });
+
+    const ok = await pool(files, DOWNLOAD_CONCURRENCY, writeFile);
+    if (ok.some((x) => !x)) throw new Error('Mindestens eine Datei konnte nicht geschrieben werden.');
+
+    return { saved: meta.length, failed: failed.length, skipped, folder: session ? `${targetDir} → ${folder}` : folder };
+  } finally {
+    if (session) session.close();
   }
-
-  // Platzhalter im HTML ersetzen; nicht ladbare Bilder zeigen weiter auf die Quelle.
-  let html = page.html;
-  for (let i = 0; i < page.images.length; i++) {
-    const rel = replacements.get(i) || page.images[i].fallback;
-    html = html.split(`__IAS_${i}__`).join(rel);
-  }
-
-  files.push({ path: `${folder}/page.html`, blob: new Blob([html], { type: 'text/html;charset=utf-8' }) });
-  const metaJson = {
-    url: page.url, title: page.title, savedAt: page.savedAt,
-    images: meta, failed, skippedSmallOrIcons: skipped,
-  };
-  files.push({ path: `${folder}/meta.json`, blob: new Blob([JSON.stringify(metaJson, null, 2)], { type: 'application/json' }) });
-
-  const ok = await pool(files, DOWNLOAD_CONCURRENCY, (f) => saveBlob(f.blob, f.path, settings));
-  if (ok.some((x) => !x)) throw new Error('Mindestens eine Datei konnte nicht geschrieben werden.');
-
-  return { saved: meta.length, failed: failed.length, skipped, folder };
 }
 
 // ------------------------------------------------------------------ Bilder laden
@@ -270,7 +290,8 @@ function safeName(s, max) {
     .trim()
     .replace(/^\.+|\.+$/g, '')
     .trim();
-  return cleaned || 'Seite';
+  // reservierte Windows-Namen (CON, NUL, COM1 …) vermeiden
+  return !cleaned ? 'Seite' : /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?$/i.test(cleaned) ? '_' + cleaned : cleaned;
 }
 
 function hostOf(url) {
